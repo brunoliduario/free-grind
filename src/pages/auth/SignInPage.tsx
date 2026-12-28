@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { BugReportButton } from "../../components/ui/BugReportButton";
 import type { SignInMethod } from "../../types/auth";
 import { useTranslation } from "react-i18next";
-import { Mail, Lock, KeyRound, AlertCircle, ExternalLink, Eye, EyeOff, Chrome } from "lucide-react";
+import { Mail, Lock, KeyRound, AlertCircle, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { cn } from "../../utils/cn";
 
 function AuthMethodTab({
@@ -198,7 +198,7 @@ export function SignInPage() {
 				/>
 				<AuthMethodTab
 					active={method === "google"}
-					icon={<Chrome className="h-3.5 w-3.5" />}
+					icon={<span className="text-xs font-bold">G</span>}
 					label="Google"
 					onClick={() => setMethod("google")}
 				/>
