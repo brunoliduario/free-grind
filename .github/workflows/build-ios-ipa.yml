@@ -39,6 +39,9 @@ jobs:
           rm -rf src-tauri/gen/apple
           bunx tauri ios init --ci
 
+      - name: Update Tauri runtime crates
+        run: cargo update --manifest-path src-tauri/Cargo.toml -p tauri-runtime -p tauri-runtime-wry
+
       - name: Build iOS Rust static library
         run: |
           cargo build --manifest-path src-tauri/Cargo.toml --target aarch64-apple-ios --release --features custom-protocol
