@@ -55,6 +55,38 @@ fn result_from_url(url: &Url, nonce: &str) -> Option<Result<String, String>> {
 	matched_nonce.then_some(result).flatten()
 }
 
+fn result_from_storagerelay_url(
+	url: &Url,
+	request_id: u32,
+) -> Option<Result<String, String>> {
+	if url.scheme() != "storagerelay"
+		|| url.host_str() != Some("https")
+		|| url.path() != "/web.grindr.com"
+	{
+		return None;
+	}
+
+	let expected_id = format!("auth{request_id}");
+	let id_matches = url
+		.query_pairs()
+		.any(|(key, value)| key == "id" && value == expected_id);
+	if !id_matches {
+		return None;
+	}
+
+	let mut result = None;
+	for (key, value) in url::form_urlencoded::parse(
+		url.fragment().unwrap_or_default().as_bytes(),
+	) {
+		match key.as_ref() {
+			"access_token" => result = Some(Ok(value.into_owned())),
+			"error" => result = Some(Err(value.into_owned())),
+			_ => {}
+		}
+	}
+	result
+}
+
 pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 	#[cfg(desktop)]
 	if let Some(existing) = app.get_webview_window(WINDOW_LABEL) {
@@ -70,6 +102,7 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 	let sender = Arc::new(Mutex::new(Some(sender)));
 	let sender_for_navigation = sender.clone();
 	let nonce_for_navigation = nonce.clone();
+	let request_id_for_navigation = request_id;
 
 	let builder = WebviewWindowBuilder::new(
 		app,
@@ -80,6 +113,14 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 	.initialization_script(init_script)
 	.incognito(true)
 	.on_navigation(move |url| {
+		if let Some(result) =
+			result_from_storagerelay_url(url, request_id_for_navigation)
+		{
+			if let Some(sender) = sender_for_navigation.lock().unwrap().take() {
+				let _ = sender.send(result);
+			}
+			return false;
+		}
 		if url.scheme() != "https" && url.scheme() != "about" {
 			return false;
 		}
