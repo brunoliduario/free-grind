@@ -41,7 +41,7 @@ jobs:
 
       - name: Build iOS Rust static library
         run: |
-          cargo build --manifest-path src-tauri/Cargo.toml --target aarch64-apple-ios --release
+          cargo build --manifest-path src-tauri/Cargo.toml --target aarch64-apple-ios --release --features custom-protocol
           LIB_PATH="src-tauri/target/aarch64-apple-ios/release/libopen_grind_lib.a"
           test -f "$LIB_PATH" || { echo "iOS static library not found: $LIB_PATH"; exit 1; }
           mkdir -p src-tauri/gen/apple/Externals/arm64/release src-tauri/gen/apple/Externals/x86_64/release
