@@ -42,7 +42,7 @@ jobs:
       - name: Update Tauri runtime crates
         run: |
           cargo update --manifest-path src-tauri/Cargo.toml -p tauri-runtime-wry --precise 2.11.4
-          cargo update --manifest-path src-tauri/Cargo.toml -p tauri-runtime --precise 2.11.4
+          cargo update --manifest-path src-tauri/Cargo.toml -p tauri-runtime --precise 2.11.3
 
       - name: Build iOS Rust static library
         run: |
