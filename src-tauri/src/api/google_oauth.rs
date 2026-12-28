@@ -54,6 +54,7 @@ fn result_from_url(url: &Url, nonce: &str) -> Option<Result<String, String>> {
 }
 
 pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
+	#[cfg(desktop)]
 	if let Some(existing) = app.get_webview_window(WINDOW_LABEL) {
 		let _ = existing.destroy();
 	}
@@ -73,7 +74,6 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 		WINDOW_LABEL,
 		WebviewUrl::External(url),
 	)
-	.inner_size(500.0, 720.0)
 	.user_agent(
 		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
 	)
@@ -92,7 +92,9 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 		true
 	});
 	#[cfg(desktop)]
-	let builder = builder.title("Sign in with Google");
+	let builder = builder
+		.title("Sign in with Google")
+		.inner_size(500.0, 720.0);
 	let window = builder
 	.build()
 	.map_err(|e| AppError::Auth(format!("Could not open Google sign-in: {e}")))?;
@@ -111,6 +113,7 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 		.map_err(|_| AppError::Auth("Google sign-in timed out".to_owned()))?
 		.map_err(|_| AppError::Auth("Google sign-in ended".to_owned()))?
 		.map_err(AppError::Auth);
+	#[cfg(desktop)]
 	let _ = window.destroy();
 	result
 }
