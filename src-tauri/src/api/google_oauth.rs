@@ -132,6 +132,8 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 		}
 		true
 	});
+	#[cfg(target_os = "ios")]
+	let builder = super::ios_oauth_sheet::prepare(builder);
 	#[cfg(desktop)]
 	let builder = builder
 		.title("Sign in with Google")
@@ -139,6 +141,10 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 	let window = builder
 	.build()
 	.map_err(|e| AppError::Auth(format!("Could not open Google sign-in: {e}")))?;
+	#[cfg(target_os = "ios")]
+	super::ios_oauth_sheet::present(&window, "Sign in with Google")
+		.await
+		.map_err(AppError::Auth)?;
 
 	let sender_for_close = sender.clone();
 	window.on_window_event(move |event| {

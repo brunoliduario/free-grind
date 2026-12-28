@@ -75,6 +75,10 @@ tauri-plugin-android-fs = { version = "=28.2.2", features = ["legacy_storage_per
 tauri-plugin-ios-photos = "0.3"
 tauri-plugin-ios-keyboard-fix = { path = "ios-keyboard-fix" }
 apple-native-keyring-store = { version = "0.2.3", features = ["protected"] }
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "UIAction", "UIBarButtonItem", "UIBarItem", "UIColor", "UIInterface", "UINavigationController", "UINavigationItem", "UIPresentationController", "UIResponder", "UIView", "UIViewController", "UIWindow"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "0.2.3", features = ["protected", "keychain"] }
