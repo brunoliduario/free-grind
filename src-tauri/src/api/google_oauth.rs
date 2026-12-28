@@ -12,6 +12,8 @@ const REDIRECT_URI: &str = "storagerelay://https/web.grindr.com?id=auth";
 const RESULT_HOST: &str = "web.grindr.com";
 const RESULT_PATH: &str = "/__open_grind_oauth__";
 const WINDOW_LABEL: &str = "google-oauth";
+// Match Open Grind's iOS/desktop Google sign-in WebView user agent.
+const SIGN_IN_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15";
 
 const RELAY: &str = include_str!("google_oauth_relay.js");
 
@@ -74,9 +76,7 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 		WINDOW_LABEL,
 		WebviewUrl::External(url),
 	)
-	.user_agent(
-		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-	)
+	.user_agent(SIGN_IN_USER_AGENT)
 	.initialization_script(init_script)
 	.incognito(true)
 	.on_navigation(move |url| {
@@ -108,9 +108,13 @@ pub async fn fetch_access_token(app: &AppHandle) -> Result<String, AppError> {
 		}
 	});
 
-	let result = tokio::time::timeout(Duration::from_secs(600), receiver)
+	let result = tokio::time::timeout(Duration::from_secs(120), receiver)
 		.await
-		.map_err(|_| AppError::Auth("Google sign-in timed out".to_owned()))?
+		.map_err(|_| {
+			AppError::Auth(
+				"Google did not return the sign-in result to Free Grind. If Google says this browser is unsafe, the embedded sign-in was blocked; close the sign-in page and use another sign-in method.".to_owned(),
+			)
+		})?
 		.map_err(|_| AppError::Auth("Google sign-in ended".to_owned()))?
 		.map_err(AppError::Auth);
 	#[cfg(desktop)]
