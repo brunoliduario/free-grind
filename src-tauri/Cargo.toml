@@ -28,6 +28,10 @@ custom-protocol = ["tauri/custom-protocol"]
 # the app to load cached or embedded assets instead of connecting to the
 # dev server, preventing hot-reloading and updates on mobile/emulators.
 tauri = { version = "=2.11.6", features = ["devtools"] }
+# Keep these runtime crates on the versions used by Tauri 2.11.6. Their
+# upstream requirements are caret ranges, so Cargo may otherwise select 2.12.x.
+tauri-runtime = "=2.11.3"
+tauri-runtime-wry = { version = "=2.11.4", default-features = false }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
