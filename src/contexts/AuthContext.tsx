@@ -193,6 +193,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		}
 	};
 
+	const loginWithGoogle = async () => {
+		try {
+			appLog.info("[Auth] loginWithGoogle: starting Google sign-in");
+			dispatch({ type: "SET_LOADING", payload: true });
+			dispatch({ type: "SET_ERROR", payload: null });
+
+			const result = await callMethod("login_with_google");
+			appLog.info("[Auth] loginWithGoogle: succeeded");
+			dispatch({ type: "SET_USER", payload: result.profileId });
+			void refreshSavedAccounts();
+			toast.success("Login successful");
+		} catch (error) {
+			const appError = asAppError(error);
+			const message = describeLoginError(appError, "Google login failed", "Could not sign in with Google.");
+			appLog.error("[Auth] loginWithGoogle failed", { kind: appError?.kind, message });
+			dispatch({ type: "SET_ERROR", payload: message });
+			toast.error(message);
+			throw error;
+		} finally {
+			dispatch({ type: "SET_LOADING", payload: false });
+		}
+	};
+
 	const logout = async () => {
 		try {
 			dispatch({ type: "SET_LOADING", payload: true });
@@ -470,6 +493,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		...state,
 		login,
 		loginWithJwt,
+		loginWithGoogle,
 		logout,
 		checkAuth,
 		savedAccounts,

@@ -22,6 +22,7 @@ export interface SavedAccountMeta {
 
 export interface AuthContextType extends AuthState {
 	login: (email: string, password: string) => Promise<void>;
+	loginWithGoogle: () => Promise<void>;
 	loginWithJwt: (token: string) => Promise<void>;
 	logout: () => Promise<void>;
 	checkAuth: () => Promise<void>;

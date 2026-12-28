@@ -19,6 +19,8 @@ pub struct Session {
     pub auth_token: String,
     pub device_id: String,
     pub advertising_id: String,
+    #[serde(default)]
+    pub third_party_user_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +29,41 @@ pub struct SessionResponse {
     pub profile_id: String,
     pub session_id: String,
     pub auth_token: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ThirdPartyLoginRequest {
+    third_party_vendor: u8,
+    third_party_token: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    geohash: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ThirdPartyRefreshRequest {
+    third_party_user_id: String,
+    auth_token: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    geohash: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ThirdPartyResponse {
+    registered: bool,
+    authentication_response: Option<ThirdPartySessionResponse>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ThirdPartySessionResponse {
+    profile_id: String,
+    session_id: String,
+    auth_token: String,
+    third_party_user_id: String,
+    third_party_user_id_to_show: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -774,6 +811,7 @@ impl GrindrClient {
             expires_at: claims.exp,
             device_id,
             advertising_id,
+            third_party_user_id: None,
         };
 
         #[cfg(debug_assertions)]
@@ -833,6 +871,79 @@ impl GrindrClient {
         Ok(LoginResult { profile_id })
     }
 
+    fn session_from_third_party(
+        response: ThirdPartySessionResponse,
+        email: String,
+        device_id: String,
+        advertising_id: String,
+    ) -> Result<Session, AppError> {
+        let claims = decode_session_jwt(&response.session_id)?;
+        Ok(Session {
+            email,
+            profile_id: response.profile_id,
+            session_id: response.session_id,
+            auth_token: response.auth_token,
+            expires_at: claims.exp,
+            device_id,
+            advertising_id,
+            third_party_user_id: Some(response.third_party_user_id),
+        })
+    }
+
+    fn persist_session(session: &Session) {
+        if let Err(_error) = AuthStorage::set_session(session) {
+            #[cfg(debug_assertions)]
+            eprintln!("[HTTP-AUTH] Failed to persist session (continuing in-memory only): {}", _error);
+        }
+        if let Err(_error) = AuthStorage::save_account(session) {
+            #[cfg(debug_assertions)]
+            eprintln!("[HTTP-AUTH] Failed to register account in switcher (login still succeeded): {}", _error);
+        }
+    }
+
+    pub async fn login_with_google_access_token(
+        &self,
+        access_token: &str,
+    ) -> Result<LoginResult, AppError> {
+        if access_token.trim().is_empty() {
+            return Err(AppError::Auth("Google did not return an access token".to_owned()));
+        }
+        let device_id = format!("{:016x}", rand::random::<u64>());
+        let advertising_id = uuid::Uuid::new_v4().to_string();
+        let body = ThirdPartyLoginRequest {
+            third_party_vendor: 2,
+            third_party_token: access_token.to_owned(),
+            geohash: None,
+        };
+        let response: ThirdPartyResponse = self
+            .request_json(Method::POST, "/v8/sessions/thirdparty", Some(&body))
+            .await?;
+        if !response.registered {
+            return Err(AppError::Auth(
+                "This Google account is not linked to a Grindr account".to_owned(),
+            ));
+        }
+        let auth = response.authentication_response.ok_or_else(|| {
+            AppError::Auth("Grindr did not return a Google session".to_owned())
+        })?;
+        let email = auth.third_party_user_id_to_show.clone().unwrap_or_default();
+        let session = Self::session_from_third_party(
+            auth,
+            email,
+            device_id.clone(),
+            advertising_id.clone(),
+        )?;
+        {
+            let mut device = self.device.write().await;
+            device.device_id = device_id;
+            device.advertising_id = advertising_id;
+        }
+        let profile_id = session.profile_id.clone();
+        Self::persist_session(&session);
+        *self.session.write().await = Some(session);
+        Ok(LoginResult { profile_id })
+    }
+
     pub async fn login_with_jwt(&self, token: &str) -> Result<LoginResult, AppError> {
         #[cfg(debug_assertions)]
         eprintln!(
@@ -864,6 +975,7 @@ impl GrindrClient {
             expires_at: claims.exp,
             device_id: new_device_id.clone(),
             advertising_id: new_advertising_id.clone(),
+            third_party_user_id: None,
         });
 
         // Try to exchange the JWT for a full session (sessionId + authToken) so that
@@ -922,6 +1034,7 @@ impl GrindrClient {
                     expires_at: claims.exp,
                     device_id: new_device_id,
                     advertising_id: new_advertising_id,
+                    third_party_user_id: None,
                 };
                 if let Err(_error) = AuthStorage::set_session(&session) {
                     #[cfg(debug_assertions)]
@@ -957,12 +1070,41 @@ impl GrindrClient {
         } else {
             session.auth_token.clone()
         };
+        let third_party_user_id = session.third_party_user_id.clone();
+        let email = session.email.clone();
 
-        let body = RefreshRequest::new(session.email.clone(), auth_token);
+        let body = RefreshRequest::new(session.email.clone(), auth_token.clone());
         let device_id = session.device_id.clone();
         let advertising_id = session.advertising_id.clone();
 
         drop(current);
+
+        if let Some(third_party_user_id) = third_party_user_id {
+            let body = ThirdPartyRefreshRequest {
+                third_party_user_id,
+                auth_token,
+                geohash: None,
+            };
+            let response: ThirdPartyResponse = self
+                .request_json(Method::POST, "/v8/sessions/thirdparty", Some(&body))
+                .await?;
+            if !response.registered {
+                return Err(AppError::Auth("Google session is no longer registered".to_owned()));
+            }
+            let auth = response.authentication_response.ok_or_else(|| {
+                AppError::Auth("Grindr did not return a refreshed Google session".to_owned())
+            })?;
+            let session = Self::session_from_third_party(
+                auth,
+                email,
+                device_id,
+                advertising_id,
+            )?;
+            let profile_id = session.profile_id.clone();
+            Self::persist_session(&session);
+            *self.session.write().await = Some(session);
+            return Ok(LoginResult { profile_id });
+        }
 
         let session = Box::pin(self.create_session(&body, device_id, advertising_id)).await?;
         let profile_id = session.profile_id.clone();
@@ -1074,6 +1216,15 @@ pub async fn login(
     password: String,
 ) -> Result<LoginResult, AppError> {
     state.client()?.login(&email, &password).await
+}
+
+#[tauri::command]
+pub async fn login_with_google(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<LoginResult, AppError> {
+    let access_token = super::google_oauth::fetch_access_token(&app).await?;
+    state.client()?.login_with_google_access_token(&access_token).await
 }
 
 #[tauri::command]

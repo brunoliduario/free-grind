@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { BugReportButton } from "../../components/ui/BugReportButton";
 import type { SignInMethod } from "../../types/auth";
 import { useTranslation } from "react-i18next";
-import { Mail, Lock, KeyRound, AlertCircle, ExternalLink, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, KeyRound, AlertCircle, ExternalLink, Eye, EyeOff, Chrome } from "lucide-react";
 import { cn } from "../../utils/cn";
 
 function AuthMethodTab({
@@ -105,12 +105,25 @@ export function SignInPage() {
 
 	const [jwtToken, setJwtToken] = useState("");
 	const [isTokenLoading, setIsTokenLoading] = useState(false);
+	const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
-	const { login, loginWithJwt, error } = useAuth();
+	const { login, loginWithJwt, loginWithGoogle, error } = useAuth();
 	const navigate = useNavigate();
 
 	const isPasswordFormValid = email.trim().length > 0 && password.trim().length > 0;
 	const isTokenFormValid = jwtToken.trim().length > 0;
+
+	const handleGoogleSubmit = async () => {
+		setIsGoogleLoading(true);
+		try {
+			await loginWithGoogle();
+			navigate("/");
+		} catch {
+			// AuthContext updates `error`, which is rendered in the form.
+		} finally {
+			setIsGoogleLoading(false);
+		}
+	};
 
 	const handlePasswordSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -183,9 +196,21 @@ export function SignInPage() {
 					label={t("auth.sign_in.method_token")}
 					onClick={() => setMethod("token")}
 				/>
+				<AuthMethodTab
+					active={method === "google"}
+					icon={<Chrome className="h-3.5 w-3.5" />}
+					label="Google"
+					onClick={() => setMethod("google")}
+				/>
 			</div>
 
-			{method === "password" ? (
+			{method === "google" ? (
+				<div className="animate-fade-in space-y-3">
+					<p className="text-sm text-[var(--text-muted)]">Continue in Google’s sign-in window. Your Google password is entered there, not in Free Grind.</p>
+					{error ? <div className="flex items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--border)_60%,#f87171_40%)] bg-[color-mix(in_srgb,var(--surface)_88%,#f87171_12%)] px-3 py-2.5 text-sm text-[var(--text)]"><AlertCircle className="h-4 w-4 shrink-0 text-[#f87171]" /><span>{error}</span></div> : null}
+					<Button type="button" variant="primary" loading={isGoogleLoading} onClick={handleGoogleSubmit} className="w-full">Continue with Google</Button>
+				</div>
+			) : method === "password" ? (
 				<form key="password" onSubmit={handlePasswordSubmit} className="animate-fade-in space-y-3">
 					<IconInput
 						icon={<Mail className="h-4 w-4" />}
