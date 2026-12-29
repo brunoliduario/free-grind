@@ -5,11 +5,11 @@ use std::time::Duration;
 use wreq::header::{HeaderName, HeaderValue};
 use wreq::{Client, EmulationProvider, Http2Config, PseudoOrder, SettingsOrder, SslCurve, TlsConfig, TlsVersion};
 
-const DEFAULT_APP_VERSION: &str = "26.9.1.163471";
-const DEFAULT_BUILD_NUMBER: &str = "163471";
+const DEFAULT_APP_VERSION: &str = "26.27.0";
+const DEFAULT_BUILD_NUMBER: &str = "200178";
 const TIMEZONE: &str = "Europe/Madrid";
 const VERSION_FILE_URL: &str =
-    "https://raw.githubusercontent.com/imaoreo/free-grind/main/version.json";
+    "https://raw.githubusercontent.com/brunoliduario/free-grind/codex/google-oauth-login/version.json";
 
 /// References <https://opengrind.org/grindr-api/security-headers#cipher-suites>
 const MODERN_TLS_CIPHERS: &str = concat!(
